@@ -1,0 +1,43 @@
+name: Transkriber YouTube-video
+
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: YouTube-lenke
+        required: true
+      modell:
+        description: Whisper-modell (tiny, base, small, medium, large-v3)
+        default: small
+      sprak:
+        description: Språkkode (no, en, ...) – tom = automatisk
+        default: ""
+      format:
+        description: txt, srt, vtt eller json
+        default: txt
+
+jobs:
+  transkriber:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Cookies (valgfritt, hemmelighet YT_COOKIES)
+        env:
+          YT_COOKIES: ${{ secrets.YT_COOKIES }}
+        run: |
+          if [ -n "$YT_COOKIES" ]; then printf '%s' "$YT_COOKIES" > cookies.txt; fi
+      - name: Transkriber
+        run: |
+          ARGS=(-m "${{ inputs.modell }}" -f "${{ inputs.format }}" -o "tekst.${{ inputs.format }}")
+          if [ -n "${{ inputs.sprak }}" ]; then ARGS+=(-s "${{ inputs.sprak }}"); fi
+          if [ -f cookies.txt ]; then ARGS+=(--cookies cookies.txt); fi
+          python yt_tekst.py "${{ inputs.url }}" "${ARGS[@]}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: transkripsjon
+          path: tekst.${{ inputs.format }}
