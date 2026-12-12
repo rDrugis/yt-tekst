@@ -67,7 +67,7 @@ def skriv(segmenter, utfil: pathlib.Path, format: str):
 
 def main():
     p = argparse.ArgumentParser(description="YouTube-lyd til tekst (uten CC).")
-    p.add_argument("url", help="YouTube-lenke")
+    p.add_argument("url", help="YouTube-lenke eller lydfil i repoet")
     p.add_argument("-m", "--modell", default="small",
                    help="tiny, base, small, medium, large-v3 (standard: small)")
     p.add_argument("-s", "--sprak", default=None,
@@ -78,11 +78,17 @@ def main():
     p.add_argument("--gpu", action="store_true", help="bruk CUDA")
     a = p.parse_args()
 
-    with tempfile.TemporaryDirectory() as tmp:
-        print("Laster ned lyd ...", file=sys.stderr)
-        fil, tittel, vid = last_ned_lyd(a.url, pathlib.Path(tmp), a.cookies)
+    lokal = pathlib.Path(a.url)
+    if lokal.is_file():
+        fil, tittel, vid = lokal, lokal.name, lokal.stem
         print(f"Transkriberer «{tittel}» med {a.modell} ...", file=sys.stderr)
         segmenter, _ = transkriber(fil, a.modell, a.sprak, "cuda" if a.gpu else "cpu")
+    else:
+        with tempfile.TemporaryDirectory() as tmp:
+            print("Laster ned lyd ...", file=sys.stderr)
+            fil, tittel, vid = last_ned_lyd(a.url, pathlib.Path(tmp), a.cookies)
+            print(f"Transkriberer «{tittel}» med {a.modell} ...", file=sys.stderr)
+            segmenter, _ = transkriber(fil, a.modell, a.sprak, "cuda" if a.gpu else "cpu")
 
     utfil = pathlib.Path(a.ut or f"{vid}.{a.format}")
     skriv(segmenter, utfil, a.format)
